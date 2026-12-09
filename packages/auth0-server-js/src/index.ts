@@ -1,7 +1,18 @@
 export { ServerClient } from './server-client.js';
 export { AbstractStateStore } from './store/abstract-state-store.js';
 export { AbstractTransactionStore } from './store/abstract-transaction-store.js';
-export type { TokenResponse, ActClaim, IsFederatedDomainOptions, RequestOptions, GetUserInfoOptions, UserInfoResponse } from '@auth0/auth0-auth-js';
+export type {
+  TokenResponse,
+  ActClaim,
+  IsFederatedDomainOptions,
+  RequestOptions,
+  GetUserInfoOptions,
+  UserInfoResponse,
+  ChallengeWithEmailOptions,
+  ChallengeWithPhoneNumberOptions,
+  PasswordlessChallenge,
+  TokenByPasswordlessDbConnectionOptions,
+} from '@auth0/auth0-auth-js';
 export {
   TokenExchangeError,
   TokenRevocationError,
@@ -9,14 +20,21 @@ export {
   OrganizationValidationError,
   PasswordlessStartError,
   PasswordlessVerifyError,
+  PasswordlessChallengeError,
+  PasswordlessDbGetTokenError,
   EnterpriseConnectNotSupportedError,
+  NotSupportedError,
+  NotSupportedErrorCode,
   isMfaRequiredError,
   isFederatedDomain,
   UserInfoError,
+  createTimeoutFetch,
+  isValidHttpTimeout,
 } from '@auth0/auth0-auth-js';
 
 export type { CookieHandler, CookieSerializeOptions } from './store/cookie-handler.js';
 export { CookieTransactionStore } from './store/cookie-transaction-store.js';
+export type { CookieTransactionStoreOptions, TransactionCookieOptions } from './store/cookie-transaction-store.js';
 
 export { StatefulStateStore } from './store/stateful-state-store.js';
 export type { StatefulStateStoreOptions } from './store/stateful-state-store.js';
