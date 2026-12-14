@@ -4,6 +4,7 @@ Using this SDK as-is in your application may not be trivial, as it is designed t
 
 ![Release](https://img.shields.io/npm/v/@auth0/auth0-server-js)
 ![Downloads](https://img.shields.io/npm/dw/@auth0/auth0-server-js)
+[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/auth0/auth0-auth-js)
 [![License](https://img.shields.io/:license-mit-blue.svg?style=flat)](https://opensource.org/licenses/MIT)
 
 📚 [Documentation](#documentation) - 🚀 [Getting Started](#getting-started) - 💬 [Feedback](#feedback)
@@ -53,6 +54,10 @@ const auth0 = new ServerClient<StoreOptions>({
 
 The `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, and `AUTH0_CLIENT_SECRET` can be obtained from the [Auth0 Dashboard](https://manage.auth0.com) once you've created an application. **This application must be a `Regular Web Application`**.
 The `AUTH0_REDIRECT_URI` is needed to tell Auth0 what URL to redirect back to after successful authentication, e.g. `http://localhost:3000/auth/callback`. Your application needs to handle this endpoint and call the SDK's `completeInteractiveLogin(url: string)` to finish the authentication process. See below for more information.
+
+For an issuer with a path, such as `https://myorg.okta.com/oauth2/default`, set `keepDomainPath: true`. For local development and tests against a mock server over `http`, set `allowInsecureRequests: true`; do not enable it in production. See [Configuring an issuer URL and local development over http](./EXAMPLES.md#configuring-an-issuer-url-and-local-development-over-http).
+
+To put a time limit on each HTTP request the SDK makes to Auth0, set `httpTimeout` in milliseconds. It is not set by default. See [Configuring a request time limit](./EXAMPLES.md#configuring-a-request-time-limit).
 
 
 ### 3. Configuring the Store
@@ -108,14 +113,17 @@ export class FastifyCookieHandler implements CookieHandler<StoreOptions> {
     return storeOptions!.request.cookies as Record<string, string>;
   }
 
-  deleteCookie(name: string, storeOptions?: StoreOptions): void {
+  deleteCookie(name: string, storeOptions?: StoreOptions, options?: CookieSerializeOptions): void {
     // Handle storeOptions being undefined if needed.
-    storeOptions!.reply.clearCookie(name);
+    storeOptions!.reply.clearCookie(name, options);
   }
 }
 
 const auth0 = new ServerClient<StoreOptions>({
-  transactionStore: new CookieTransactionStore({ secret: options.secret }, new FastifyCookieHandler()),
+  transactionStore: new CookieTransactionStore(
+    { secret: options.secret, cookie: { secure: true } },
+    new FastifyCookieHandler()
+  ),
   stateStore: new StatelessStateStore({ secret: options.secret }, new FastifyCookieHandler()),
 });
 ```
@@ -164,9 +172,9 @@ export class FastifyCookieHandler implements CookieHandler<StoreOptions> {
     return storeOptions!.request.cookies as Record<string, string>;
   }
 
-  deleteCookie(name: string, storeOptions?: StoreOptions): void {
+  deleteCookie(name: string, storeOptions?: StoreOptions, options?: CookieSerializeOptions): void {
     // Handle storeOptions being undefined if needed.
-    storeOptions!.reply.clearCookie(name);
+    storeOptions!.reply.clearCookie(name, options);
   }
 }
 
@@ -259,6 +267,11 @@ fastify.get('/auth/logout', async (request, reply) => {
 > [!IMPORTANT]  
 > You will need to register the `RETURN_TO` in your Auth0 Application as an **Allowed Logout URLs** via the [Auth0 Dashboard](https://manage.auth0.com):
 
+By default, `logout()` adds no hint to the returned URL, so when RP-Initiated Logout is enabled, Auth0 asks the user to confirm the logout. Set the `hint` option to `'id_token_hint'` to send the session's ID token, or to `'logout_hint'` to send its `sid`, so Auth0 can end its session without asking. Read more in [Skipping the logout confirmation prompt](https://github.com/auth0/auth0-auth-js/blob/main/packages/auth0-server-js/EXAMPLES.md#skipping-the-logout-confirmation-prompt).
+
+> [!IMPORTANT]  
+> With a hint, Auth0 ends its session without asking the user, so only pass `hint` from a route that only the user can trigger. The safest way is a `POST` request with CSRF protection. On a `GET` route like the one above, only send the hint when `Sec-Fetch-Site` is `same-origin` or `none`, `Sec-Fetch-Mode` is `navigate` and `Sec-Fetch-Dest` is `document`, and keep the default for every other request, so that Auth0 keeps asking.
+
 ### 6. Database Connections (Sign-up & Change Password)
 
 The `ServerClient` exposes a `database` sub-client with `signUp` and `changePassword` for self-service registration and password-reset requests against an Auth0 [database connection](https://auth0.com/docs/authenticate/database-connections). These are **pure passthrough** operations to the underlying Authentication API — they do **not** read or write the session/state store, so no store options are required for the operation itself.
@@ -325,7 +338,7 @@ const { accessToken } = await auth0.anonymous.getAccessToken({ audience: '<AUTH0
 
 The anonymous session is kept in its own store, so `getSession()` and `getUser()` keep returning `undefined` until the visitor really logs in.
 
-Call `createSession()` only once `auth0.anonymous.getSession()` shows the visitor has no session yet. `getAccessToken()` serves cached tokens and only calls Auth0 when there is no cached token for the requested audience and scope, or when the cached one has expired.
+Call `createSession()` only once `auth0.anonymous.getSession()` shows the visitor has no session yet. `getAccessToken()` serves cached tokens and only calls Auth0 when there is no cached token for the requested audience and scope, or when the cached one has expired or is within `tokenRefreshBuffer` seconds of expiring.
 
 Logging in and logging out both end the anonymous session for you. Every login method drops it once the user session is written, and `auth0.logout()` clears it as well. Read `auth0.anonymous.getSession()` **before** you complete the login when you need the anonymous `sub` to merge data into the user's account, or set `clearAnonymousSessionOnLogin: false` to keep the session and clear it yourself.
 

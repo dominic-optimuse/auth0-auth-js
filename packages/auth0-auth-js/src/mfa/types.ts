@@ -12,6 +12,12 @@ export interface MfaClientOptions {
    */
   domain: string;
   /**
+   * Base URL of the authorization server (scheme, host and port). Set by `AuthClient`; defaults to
+   * `https://${domain}`.
+   * @internal
+   */
+  baseUrl?: string;
+  /**
    * The client ID of the application.
    */
   clientId: string;
@@ -68,10 +74,34 @@ export interface AuthenticatorResponse {
   active: boolean;
   /** Optional friendly name */
   name?: string;
-  /** Delivery channels for OOB authenticators (only present for authenticatorType: 'oob') */
+  /**
+   * Raw `oob_channels` value from the response, passed through as-is when present.
+   *
+   * @deprecated Use {@link AuthenticatorResponse.oobChannel} instead.
+   */
   oobChannels?: OobChannel[];
+  /**
+   * The single delivery channel of an OOB authenticator (for example `'auth0'` for a Guardian push
+   * authenticator). Filled from `oob_channel`, or, when that is absent, from the first of `oob_channels`.
+   */
+  oobChannel?: OobChannel;
   /** Additional type information */
   type?: string;
+  /**
+   * The masked phone number of an SMS or voice authenticator (for example `+XXXXXXXX1234`). Optional: copied from
+   * `phone_number` only when the `/mfa/authenticators` response includes it, otherwise `undefined`.
+   */
+  phoneNumber?: string;
+  /**
+   * When the authenticator was created, as an ISO 8601 string. Optional: copied from `created_at` only when the
+   * `/mfa/authenticators` response includes it, otherwise `undefined`.
+   */
+  createdAt?: string;
+  /**
+   * When the authenticator was last used to authenticate, as an ISO 8601 string. Optional: copied from `last_auth`
+   * only when the `/mfa/authenticators` response includes it, otherwise `undefined`.
+   */
+  lastAuthenticatedAt?: string;
 }
 
 /**
@@ -269,7 +299,11 @@ export interface AuthenticatorApiResponse {
   active: boolean;
   name?: string;
   oob_channels?: OobChannel[];
+  oob_channel?: OobChannel;
   type?: string;
+  phone_number?: string;
+  created_at?: string;
+  last_auth?: string;
 }
 
 /**
